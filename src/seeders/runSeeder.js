@@ -3,7 +3,6 @@ import { seedPermissions } from "../seeders/permissionSeeder.js";
 import { seedRoles } from "../seeders/roleSeeder.js";
 import { seedAdmin } from "../seeders/adminSeeder.js";
 import mongodbConnection from "../config/database.js";
-import mongoose from "mongoose";
 
 // Master seeder
 

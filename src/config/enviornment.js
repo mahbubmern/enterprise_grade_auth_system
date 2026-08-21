@@ -3,7 +3,7 @@ dotenv.config();
 
 export default {
     port:process.env.PORT,
-    mongo_uri:process.env.MONGODB_URI,
+    mongo_uri:process.env.MONGO_URI,
     access_token:process.env.JWT_ACCESS_SECRET_TOKEN,
     refresh_token:process.env.JWT_REFRESH_SECRET_TOKEN,
     cookie_token: process.env.COOKIE_SECRET_TOKEN,

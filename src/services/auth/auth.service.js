@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 import userRepository from "../../repositories/UserRepository.js";
 import roleRepository from "../../repositories/RoleRepository.js";
-import auditLogRepository from "../../repositories/AuditLogRepository.js";
+import auditLogRepository from "../../repositories/AuditRepository.js";
 
 import { hashPassword } from "../../utils/password/password.service.js";
 

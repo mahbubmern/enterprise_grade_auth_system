@@ -64,11 +64,6 @@ const userSchema = new mongoose.Schema(
   },
 );
 
-// indexing
-
-userSchema.index({
-  email: 1,
-});
 
 // virtual property
 

@@ -31,14 +31,14 @@ export const registerValidator = [
     .isLength({ min: 8, max: 128 })
     .withMessage("Password must be between 8 and 128 characters"),
 
-  body("confirmPassword")
-    .notEmpty()
-    .withMessage("Confirm password is required")
-    .custom((value, { req }) => {
-      if (value !== req.body.password) {
-        throw new Error("Passwords do not match");
-      }
+  // body("confirmPassword")
+  //   .notEmpty()
+  //   .withMessage("Confirm password is required")
+  //   .custom((value, { req }) => {
+  //     if (value !== req.body.password) {
+  //       throw new Error("Passwords do not match");
+  //     }
 
-      return true;
-    }),
+  //     return true;
+  //   }),
 ];

@@ -7,6 +7,7 @@ const admin = {
   lastName: "Administrator",
   email: "admin@company.com",
   password: "123456",
+  
 };
 
 //password hashing so that password should not store plain text in database

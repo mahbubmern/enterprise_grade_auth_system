@@ -16,4 +16,18 @@ export const seedRoles = async () => {
     },
     { upsert: true },
   );
+
+  // default user role seeder
+  //   await Role.updateOne(
+  //   { name: "user" },
+  //   {
+  //     $set: {
+  //       name: "user",
+  //       description: "Default application user",
+  //       isSystem: false,
+  //       permissions: [],
+  //     },
+  //   },
+  //   { upsert: true },
+  // );
 };
