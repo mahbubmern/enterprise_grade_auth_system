@@ -5,8 +5,13 @@ import roleRepository from "../../repositories/RoleRepository.js";
 import auditLogRepository from "../../repositories/AuditRepository.js";
 
 import { hashPassword } from "../../utils/password/password.service.js";
+import { getClientInfo } from "../../utils/security/client-info.js";
+import UserRepository from "../../repositories/UserRepository.js";
+import LoginHistoryRepository from "../../repositories/LoginHistoryRepository.js";
+import AppError from "../../utils/errors/AppError.js";
 
 class AuthService {
+  // register a new user
   async register({
     firstName,
     lastName,
@@ -232,6 +237,235 @@ class AuthService {
 
       await session.endSession();
     }
+  }
+
+  // login user
+
+  async login({ email, password }, req) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const { ipAddress, userAgent } = getClientInfo(req);
+
+    /*
+     * ------------------------------------------------
+     * 1. Find User
+     * ------------------------------------------------
+     */
+
+    const user = await UserRepository.findByEmailWithPassword(normalizedEmail);
+
+    /*
+     * ------------------------------------------------
+     * 2. User Enumeration Protection
+     * ------------------------------------------------
+     */
+
+    if (!user) {
+      await LoginHistoryRepository.create({
+        email: normalizedEmail,
+        status: "failed",
+        loginTime: new Date(),
+        ipAddress,
+        userAgent,
+        failureReason: "INVALID_CREDENTIALS",
+      });
+
+      throw new AppError("Invalid email or password", 401);
+    }
+
+    /*
+     * ------------------------------------------------
+     * 3. Account Status
+     * ------------------------------------------------
+     */
+
+    if (user.status !== "active") {
+      await LoginHistoryRepository.create({
+        userId: user._id,
+        email: user.email,
+        status: "inactive",
+        loginTime: new Date(),
+        ipAddress,
+        userAgent,
+        failureReason: "ACCOUNT_INACTIVE",
+      });
+
+      throw new AppError("Account is inactive", 403);
+    }
+
+    /*
+     * ------------------------------------------------
+     * 4. Email Verification
+     * ------------------------------------------------
+     */
+
+    if (!user.isEmailVerified) {
+      await LoginHistoryRepository.create({
+        userId: user._id,
+        email: user.email,
+        status: "unverified",
+        loginTime: new Date(),
+        ipAddress,
+        userAgent,
+        failureReason: "EMAIL_NOT_VERIFIED",
+      });
+
+      throw new AppError("Please verify your email", 403);
+    }
+
+    /*
+     * ------------------------------------------------
+     * 5. Account Lock
+     * ------------------------------------------------
+     */
+
+    if (user.isLocked()) {
+      await LoginHistoryRepository.create({
+        userId: user._id,
+        email: user.email,
+        status: "locked",
+        loginTime: new Date(),
+        ipAddress,
+        userAgent,
+        failureReason: "ACCOUNT_LOCKED",
+      });
+
+      throw new AppError("Account temporarily locked", 423);
+    }
+
+    /*
+     * ------------------------------------------------
+     * 6. Password Compare
+     * ------------------------------------------------
+     */
+
+    const passwordMatched = await comparePassword(password, user.password);
+
+    if (!passwordMatched) {
+      user.failedLoginAttempts += 1;
+
+      if (user.failedLoginAttempts >= 5) {
+        user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+      }
+
+      await user.save();
+
+      await LoginHistoryRepository.create({
+        userId: user._id,
+        email: user.email,
+        status: user.failedLoginAttempts >= 5 ? "locked" : "failed",
+        loginTime: new Date(),
+        ipAddress,
+        userAgent,
+        failureReason: "INVALID_PASSWORD",
+      });
+
+      throw new AppError("Invalid email or password", 401);
+    }
+
+    /*
+     * ------------------------------------------------
+     * 7. Reset Failed Attempts
+     * ------------------------------------------------
+     */
+
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+
+    /*
+     * ------------------------------------------------
+     * 8. Generate Session ID
+     * ------------------------------------------------
+     */
+
+    const sessionId = new mongoose.Types.ObjectId();
+
+    /*
+     * ------------------------------------------------
+     * 9. Generate Tokens
+     * ------------------------------------------------
+     */
+
+    const accessToken = generateAccessToken({
+      userId: user._id,
+      sessionId,
+      roleId: user.role._id,
+    });
+
+    const refreshToken = generateRefreshToken({
+      userId: user._id,
+      sessionId,
+    });
+
+    /*
+     * ------------------------------------------------
+     * 10. Session Information
+     * ------------------------------------------------
+     */
+
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    /*
+     * ------------------------------------------------
+     * 11. Create Session
+     * ------------------------------------------------
+     */
+
+    await sessionService.create({
+      userId: user._id,
+      refreshToken,
+      device: "web",
+      browser: "unknown",
+      operatingSystem: "unknown",
+      ipAddress,
+      userAgent,
+      expiresAt,
+    });
+
+    /*
+     * ------------------------------------------------
+     * 12. Update Last Login
+     * ------------------------------------------------
+     */
+
+    user.lastLogin = new Date();
+
+    await user.save();
+
+    /*
+     * ------------------------------------------------
+     * 13. Login History
+     * ------------------------------------------------
+     */
+
+    await LoginHistoryRepository.create({
+      userId: user._id,
+      email: user.email,
+      status: "success",
+      loginTime: new Date(),
+      ipAddress,
+      userAgent,
+    });
+
+    /*
+     * ------------------------------------------------
+     * 14. Secure Response DTO
+     * ------------------------------------------------
+     */
+
+    return {
+      accessToken,
+
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role.name,
+      },
+
+      refreshToken,
+    };
   }
 }
 
