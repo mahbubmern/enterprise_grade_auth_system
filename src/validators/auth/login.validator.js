@@ -2,7 +2,7 @@
 
 import { body } from "express-validator";
 
-export const registerValidator = [
+export const loginValidator = [
   body("email")
     .trim()
     .notEmpty()
