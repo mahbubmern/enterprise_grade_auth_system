@@ -708,3 +708,256 @@ Then continue directly with:
 # Enterprise Refresh Token Rotation & Session Management
 
 Do not restart from Lesson 1.
+
+
+# Lesson 10 — Production Implementation Completed
+
+Lesson 10 is fully completed, including the production-oriented implementation baseline used for future lessons.
+
+## Canonical Login implementation
+
+Endpoint:
+
+```text
+POST /api/v1/auth/login
+```
+
+Flow:
+
+```text
+Request
+↓
+login.validator.js
+↓
+validateRequest
+↓
+auth.controller.js
+↓
+auth.service.js
+↓
+UserRepository
+↓
+Password comparison
+↓
+Account policy checks
+↓
+Session ID generation
+↓
+JWT generation
+↓
+Session creation
+↓
+Login history
+↓
+Last login update
+↓
+Secure response
+```
+
+## Lesson 10 implementation decisions
+
+### Validation
+
+Login validation is separated into:
+
+```text
+src/validators/auth/login.validator.js
+```
+
+Email is trimmed/normalized and password is required. Credential validation failures use the generic credential-error wording.
+
+### User lookup
+
+The canonical login repository method is:
+
+```text
+UserRepository.findByEmailWithPassword(email)
+```
+
+Because `User.password` is `select: false`, this method explicitly selects the password for bcrypt comparison.
+
+### Generic credential error
+
+Unknown email and incorrect password must not expose whether the account exists.
+
+Canonical message:
+
+```text
+Invalid email or password
+```
+
+### Account policy checks
+
+Login checks, in order:
+
+1. User existence
+2. Account status
+3. Email verification
+4. Account lock
+5. Password verification
+
+### Failed login policy
+
+```text
+5 failed password attempts
+        ↓
+15-minute temporary lock
+```
+
+On successful login:
+
+```text
+failedLoginAttempts = 0
+lockUntil = null
+```
+
+### Client metadata
+
+Client information is captured from Express request data:
+
+```text
+req.ip
+req.get("user-agent")
+```
+
+Canonical utility:
+
+```text
+src/utils/security/client-info.js
+```
+
+Nginx/reverse-proxy deployments must configure Express proxy trust correctly before relying on forwarded client IP addresses.
+
+### JWT
+
+Lesson 11 JWT conventions are preserved. The canonical minimal payload is:
+
+```json
+{
+  "sub": "userId",
+  "sid": "sessionId",
+  "rid": "roleId",
+  "iat": "timestamp",
+  "exp": "timestamp"
+}
+```
+
+No password, full user object, or unnecessary personal data is placed in JWTs.
+
+### Session foundation
+
+Each successful login receives a unique Session ObjectId and its own refresh token.
+
+```text
+Web      → Session A → Refresh Token A
+Mobile   → Session B → Refresh Token B
+Laptop   → Session C → Refresh Token C
+```
+
+Different devices must not share one refresh token.
+
+### Refresh token storage
+
+The refresh token is hashed with SHA-256 before persistence:
+
+```text
+refreshToken
+↓
+SHA-256
+↓
+Session.refreshTokenHash
+```
+
+Plain refresh tokens are never stored in MongoDB.
+
+### Login History
+
+A separate `LoginHistory` collection records successful and relevant failed login events with fields such as:
+
+```text
+userId
+email
+status
+loginTime
+ipAddress
+userAgent
+browser
+operatingSystem
+failureReason
+```
+
+Login History and Audit Log remain separate concepts.
+
+### Secure response
+
+Access token and safe user information are returned in JSON.
+
+Refresh token is excluded from JSON and sent as an HttpOnly cookie.
+
+### Controller/service boundary
+
+Controller remains thin. All authentication business logic stays in `auth.service.js`.
+
+### Repository boundary
+
+MongoDB operations remain in repositories. Repositories do not generate JWTs, decide authentication policy, or return HTTP responses.
+
+## Lesson 10 canonical files
+
+```text
+src/controllers/auth/auth.controller.js
+src/models/Session.js
+src/models/LoginHistory.js
+src/repositories/UserRepository.js
+src/repositories/SessionRepository.js
+src/repositories/LoginHistoryRepository.js
+src/services/auth/auth.service.js
+src/services/auth/session.service.js
+src/validators/auth/login.validator.js
+src/utils/password/password.service.js
+src/utils/jwt/jwt.service.js
+src/utils/security/client-info.js
+```
+
+## Lesson 10 test scenarios completed
+
+The implementation must be verified against these scenarios:
+
+1. User does not exist
+2. Wrong password
+3. Account inactive
+4. Email not verified
+5. Account locked
+6. Successful login
+
+## Deferred to later lessons
+
+Lesson 10 deliberately establishes the foundation without silently absorbing future lesson complexity.
+
+Deferred items include:
+
+- Refresh Token Rotation
+- Token Family
+- Refresh Token Reuse Detection
+- Stolen Refresh Token Detection
+- Session Revocation
+- Logout / Logout All Devices
+- Session Listing
+- Session Revoke API
+- Rate Limiting / Brute Force Protection
+- MFA / 2FA
+- Redis-based optimization
+
+These must be implemented in their planned lessons and integrated without breaking the Lesson-10 contract.
+
+## Current course position
+
+Lessons 1–11 are completed/covered.
+
+Next lesson:
+
+```text
+Lesson 12 — Enterprise Refresh Token Rotation & Session Management
+```
+
+Do not restart Lesson 10 or earlier lessons in a new chat when this file is supplied. Use this section as the canonical implementation memory.

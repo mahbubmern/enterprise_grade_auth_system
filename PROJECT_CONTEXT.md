@@ -545,3 +545,220 @@ Lesson 12
 - Refresh Token Rotation & Session Management
 
 The next conversation should continue from Lesson 12 unless CURRENT_STATUS.md says otherwise.
+
+
+# 19A. Canonical Lesson-10 Login Implementation Memory
+
+Lesson 10 has now been implemented as the canonical production-oriented Login baseline. Future lessons must build on this implementation rather than replacing it with tutorial-style shortcuts.
+
+## Canonical Login architecture
+
+```text
+Client
+↓
+Validation
+↓
+Controller
+↓
+AuthService
+├── User lookup
+├── Account status
+├── Email verification
+├── Account lock
+├── Password verification
+├── Failed attempt handling
+├── Session ID creation
+├── JWT generation
+├── Session creation
+├── Login history
+└── Last login
+↓
+Secure response
+```
+
+## Canonical files
+
+```text
+src/controllers/auth/auth.controller.js
+src/models/Session.js
+src/models/LoginHistory.js
+src/repositories/UserRepository.js
+src/repositories/SessionRepository.js
+src/repositories/LoginHistoryRepository.js
+src/services/auth/auth.service.js
+src/services/auth/session.service.js
+src/validators/auth/login.validator.js
+src/utils/password/password.service.js
+src/utils/jwt/jwt.service.js
+src/utils/security/client-info.js
+```
+
+## Login security rules
+
+- Unknown user and wrong password use the same generic credential error.
+- Password is retrieved only through `findByEmailWithPassword()` because the User password field is `select: false`.
+- Password comparison uses bcrypt.
+- Inactive accounts are rejected.
+- Unverified accounts are rejected according to the account policy.
+- Locked accounts are rejected using the User `isLocked()` logic / `lockUntil`.
+- Five failed password attempts trigger a 15-minute temporary lock.
+- Successful login resets `failedLoginAttempts` and `lockUntil`.
+- `lastLogin` is updated only after successful authentication.
+- Login events are stored in a dedicated LoginHistory collection.
+- Login History is separate from AuditLog.
+
+## Client metadata
+
+The Login flow captures:
+
+```text
+IP address  → req.ip
+User-Agent  → req.get("user-agent")
+```
+
+Client metadata is passed through a dedicated security utility instead of embedding request parsing throughout the service.
+
+## Token architecture
+
+Access token:
+
+```text
+short-lived
+JWT
+minimal payload
+```
+
+Refresh token:
+
+```text
+longer-lived
+separate JWT secret
+bound to a Session
+stored only as a hash in MongoDB
+sent to client through HttpOnly cookie
+```
+
+JWT payload remains minimal:
+
+```json
+{
+  "sub": "userId",
+  "sid": "sessionId",
+  "rid": "roleId",
+  "iat": "timestamp",
+  "exp": "timestamp"
+}
+```
+
+Never place password, full user object, or unnecessary personal data into JWT.
+
+## Session model principle
+
+Every device/login gets an independent Session and refresh token.
+
+```text
+Web browser
+   ↓
+Session A
+   ↓
+Refresh Token A
+
+Mobile
+   ↓
+Session B
+   ↓
+Refresh Token B
+```
+
+A compromise or logout of one device must not automatically expose or terminate unrelated device sessions unless a later security policy explicitly requires it.
+
+## Refresh-token hashing
+
+Canonical storage rule:
+
+```text
+Plain Refresh Token
+        ↓
+      SHA-256
+        ↓
+Session.refreshTokenHash
+```
+
+Never store the usable refresh token in plain text in MongoDB.
+
+## Secure cookie rule
+
+Refresh token is not returned in the JSON response. It is sent as an HttpOnly cookie.
+
+Production configuration must account for:
+
+- `httpOnly: true`
+- `secure: true` under HTTPS production
+- appropriate `sameSite` policy
+- appropriate cookie `path`
+- reverse-proxy / Nginx deployment topology
+
+## Clean Architecture rule
+
+The following responsibilities are non-negotiable unless explicitly changed later:
+
+```text
+Validator       → request validation
+Controller      → HTTP orchestration / response
+Service         → authentication business logic
+Repository     → MongoDB persistence
+JWT utility     → JWT signing/verification
+Password utility→ password hashing/comparison
+Security utility→ request/client metadata
+```
+
+Do not put MongoDB queries inside controllers. Do not put HTTP response logic inside repositories. Do not scatter JWT signing throughout services.
+
+## Production implementation style for upcoming lessons
+
+When continuing this project in a new chat, the response should follow the same format used for Lesson 10:
+
+1. Briefly acknowledge the existing architecture/state.
+2. State exactly which lesson is being continued.
+3. Explain the production architecture before code.
+4. Show the exact folder/file path before each implementation.
+5. Give code sequentially, in dependency order.
+6. Reuse existing files instead of creating contradictory duplicate utilities.
+7. Explicitly identify corrections to earlier snippets when necessary.
+8. Explain why each component/technology is used.
+9. Cover security implications.
+10. Cover scalability and concurrency implications where relevant.
+11. Show the complete end-to-end flow/sequence.
+12. Give concrete test scenarios.
+13. Finish with homework and an architect-level challenge.
+14. Do not silently implement future-lesson features before their planned lesson unless a dependency requires it.
+
+## Lesson 12 handoff contract
+
+The next major implementation is:
+
+```text
+Lesson 12 — Enterprise Refresh Token Rotation & Session Management
+```
+
+It must build on the Lesson-10 Session foundation and implement, in production-oriented form:
+
+- Production Session Schema
+- Refresh Token Hashing
+- Refresh Token Rotation
+- Refresh Token Storage
+- Session Creation
+- Multi-device Sessions
+- Single-device Logout
+- Logout All Devices
+- Session Revocation
+- Token Expiration
+- Refresh Token Reuse Detection
+- Token Family
+- Stolen Refresh Token Detection
+- Session Cleanup
+- Secure HttpOnly cookie handling
+- Refresh endpoint
+- Logout endpoint
+- Session listing endpoint
+- Revoke-session endpoint

@@ -12,7 +12,7 @@ app.use(express.urlencoded({ extended: true }));
  * API Routes
  */
 
-app.use("/api/vi/auth", authRoutes);
+app.use("/api/v1/auth", authRoutes);
 /*
     health check
 */
