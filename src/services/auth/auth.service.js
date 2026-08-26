@@ -4,10 +4,18 @@ import userRepository from "../../repositories/UserRepository.js";
 import roleRepository from "../../repositories/RoleRepository.js";
 import auditLogRepository from "../../repositories/AuditRepository.js";
 
-import { hashPassword } from "../../utils/password/password.service.js";
+import {
+  comparePassword,
+  hashPassword,
+} from "../../utils/password/password.service.js";
 import { getClientInfo } from "../../utils/security/client-info.js";
 import UserRepository from "../../repositories/UserRepository.js";
 import LoginHistoryRepository from "../../repositories/LoginHistoryRepository.js";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../../utils/jwt/jwt.service.js";
+import sessionService from "../../services/auth/session.service.js";
 import AppError from "../../utils/errors/AppError.js";
 
 class AuthService {
