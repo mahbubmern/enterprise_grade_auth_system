@@ -21,7 +21,9 @@ class UserRepository {
   //  search user by ObjectId
 
   async findById(userId) {
-    return User.findById(userId);
+    return User.findById(userId)
+      .select("_id firstName lastName email role status isEmailVerified")
+      .lean();
   }
 
   //  user create

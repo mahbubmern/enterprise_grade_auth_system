@@ -11,12 +11,10 @@ import {
 import { getClientInfo } from "../../utils/security/client-info.js";
 import UserRepository from "../../repositories/UserRepository.js";
 import LoginHistoryRepository from "../../repositories/LoginHistoryRepository.js";
-import {
-  generateAccessToken,
-  generateRefreshToken,
-} from "../../utils/jwt/jwt.service.js";
+
 import sessionService from "../../services/auth/session.service.js";
 import AppError from "../../utils/errors/AppError.js";
+import jwtService from "../../utils/jwt/jwt.service.js";
 
 class AuthService {
   // register a new user
@@ -394,15 +392,16 @@ class AuthService {
      * ------------------------------------------------
      */
 
-    const accessToken = generateAccessToken({
+    const accessToken = jwtService.generateAccessToken({
       userId: user._id,
       sessionId,
       roleId: user.role._id,
     });
 
-    const refreshToken = generateRefreshToken({
+    const refreshToken = jwtService.generateRefreshToken({
       userId: user._id,
       sessionId,
+      roleId: user.role._id,
     });
 
     /*
